@@ -7,6 +7,7 @@ import { Accelerometer } from 'expo-sensors';
 import * as SMS from 'expo-sms';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Dimensions, Linking, Platform, StatusBar, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
+import RescueTracker from '../components/RescueTracker';
 
 // AUTH & FIREBASE
 import { getAuth, signOut } from 'firebase/auth';
@@ -35,7 +36,13 @@ export default function EmergencyScreen() {
   const [savedContacts, setSavedContacts] = useState<string[]>([]);
   
   //  USER DETAILS STATE (Added Phone)
-  const [currentUserDetails, setCurrentUserDetails] = useState({ name: "Unknown", email: "No Email", phone: "No Phone" });
+  // USER DETAILS STATE (Added Phone & Photo)
+  const [currentUserDetails, setCurrentUserDetails] = useState({ 
+    name: "Unknown", 
+    email: "No Email", 
+    phone: "No Phone",
+    photoUrl: "" 
+  });
 
   // TRACKING & LOGIC
   const [trackingDocId, setTrackingDocId] = useState<string | null>(null);
@@ -123,12 +130,16 @@ export default function EmergencyScreen() {
           
           setCurrentUserDetails({
             name: data.fullName || data.name || "Anonymous User",
-            email: user.email || "No Email",
-            phone: data.phoneNumber || "Not Provided" //  Fetching phone number
+            email: data.email || user.email || "No Email",
+            phone: data.phoneNumber || "Not Provided",
+            photoUrl: data.photoUrl || "" // <-- Fetching the new photo
           });
 
-          const contact = data.emergencyContact || data.parentPhone;
-          if (contact) setSavedContacts([contact]);
+          // Fetching the 5 relatives array
+          const contacts = data.emergencyContacts || [];
+          if (contacts.length > 0) {
+            setSavedContacts(contacts);
+          }
         }
       }
     } catch (e) { console.log("User Fetch Error", e); }
@@ -160,7 +171,7 @@ export default function EmergencyScreen() {
 
     Vibration.vibrate(200);
     setIsCountingDown(true);
-    setCountdown(10); 
+    setCountdown(5); 
     setCurrentLevel(level);
     setLocationStatus(`⚠️ ARMING ${level}...`);
 
@@ -172,10 +183,11 @@ export default function EmergencyScreen() {
         status: "PENDING_GRACE_PERIOD",
         timestamp: new Date(),
         
-        // SENDING ALL DETAILS
+        // SENDING ALL DETAILS TO SERVER
         userName: currentUserDetails.name,
         userEmail: currentUserDetails.email,
-        userPhone: currentUserDetails.phone, //  Bhej diya server ko!
+        userPhone: currentUserDetails.phone, 
+        userPhoto: currentUserDetails.photoUrl, // <-- Bhej diya photo!
         userId: auth.currentUser?.uid,
 
         location: "Waiting...",
@@ -309,7 +321,9 @@ export default function EmergencyScreen() {
   };
 
   return (
+    
     <View style={styles.container}>
+      <RescueTracker />
       <StatusBar barStyle="dark-content" />
       <LinearGradient colors={['#FCE4EC', '#F8BBD0']} style={styles.background} />
       <View style={styles.hiddenCameraContainer}>
